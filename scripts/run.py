@@ -107,6 +107,7 @@ def nightly(src=None):
         if os.path.basename(f)[:-5] not in keep:
             os.remove(f)
     state = jload(os.path.join(DATA, 'state.json'), {})
+    yeni = False
     for k in keep:
         o = recs[k]
         o = dict(o, prices={d: p for d, p in o['prices'].items() if d >= cut})
@@ -115,6 +116,7 @@ def nightly(src=None):
         newest = max(o['prices'])
         if newest > s.get('last_date', ''):
             s['last_date'] = newest  # gün içinde yakalanmadıysa saat gözlemi yazılmaz
+            yeni = True
     state = {k: v for k, v in state.items() if k in keep}
     jsave(os.path.join(DATA, 'state.json'), state)
     jsave(os.path.join(DATA, 'meta.json'), {k: A.get(k, {}) for k in keep})
@@ -123,8 +125,10 @@ def nightly(src=None):
     wcsv(os.path.join(DATA, 'tarama.csv'),
          ['risk', 'guncel_fon'] + [f'{n}_{p}' for p in P for n in ('yeterli', 'duzenli', 'bas')] + ['donem_bit'],
          [[rk, tarama[rk]['guncel']] + [x for p in P for x in (*tarama[rk][p], S[p])] + [END] for rk in range(1, 8)])
-    jsave(os.path.join(DATA, 'run.json'), dict(jload(os.path.join(DATA, 'run.json'), {}),
-                                               tam_tarama=now_tr().isoformat(timespec='minutes')))
+    run = dict(jload(os.path.join(DATA, 'run.json'), {}), tam_tarama=now_tr().isoformat(timespec='minutes'))
+    if yeni:  # gün içi turlarında yakalanmamış yeni fiyat geldiyse "son yeni fiyat" da ilerlesin
+        run['son_guncelleme'] = run['tam_tarama']
+    jsave(os.path.join(DATA, 'run.json'), run)
     render()
 
 
