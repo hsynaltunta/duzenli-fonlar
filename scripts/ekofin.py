@@ -5,7 +5,8 @@ UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like 
 
 
 def _get(url, rsc=False, timeout=40):
-    h = {'User-Agent': UA}
+    h = {'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+         'Accept-Language': 'tr-TR,tr;q=0.9,en;q=0.8', 'Referer': 'https://ekofin.net/fonlar'}
     if rsc:
         h['RSC'] = '1'
     err = None
@@ -21,7 +22,8 @@ def _get(url, rsc=False, timeout=40):
 
 def fund_list():
     """Tüm fonların künyesi: {KOD: {...}}"""
-    t = _get('https://www.ekofin.net/fonlar').replace('\\"', '"')
+    # www.ekofin.net 308 ile ekofin.net'e yönlendiriyor; doğrudan asıl adrese git
+    t = _get('https://ekofin.net/fonlar').replace('\\"', '"')
     objs = {}
     for m in re.finditer(r'\{"SON_FIYAT":[^{}]*?"FON_KODU":"([A-Z0-9]{3})"[^{}]*\}', t):
         try:
@@ -34,7 +36,7 @@ def fund_list():
 
 def fund_detail(k, cut):
     """Tek fonun risk, valör, stopaj bilgisi ve cut tarihinden bu yana günlük fiyatları."""
-    t = _get(f'https://www.ekofin.net/fonlar/detay/{k}', rsc=True).replace('\\"', '"')
+    t = _get(f'https://ekofin.net/fonlar/detay/{k}', rsc=True).replace('\\"', '"')
     pat = r'"son_Fiyat":([\d.eE+-]+),"gunluk_Getiri":[-\d.eE+]+,"fon_Kodu":"' + k + r'","İslem_Tarihi":"(\d{4}-\d\d-\d\d)'
     pr = {d: float(p) for p, d in re.findall(pat, t) if d >= cut}
 

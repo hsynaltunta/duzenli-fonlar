@@ -172,6 +172,10 @@ def intraday():
         jsave(os.path.join(DATA, 'run.json'), dict(jload(os.path.join(DATA, 'run.json'), {}),
                                                    son_guncelleme=now.isoformat(timespec='minutes')))
     render()
+    # Kaynak bizi engellerse (24.12.2026'da Ekofin GitHub'a 403 vermeye başladı) çalışma "başarılı" görünmesin,
+    # GitHub hata bildirimi göndersin.
+    if len(due) >= 10 and len(fail) >= len(due) * 0.9:
+        sys.exit(f'Veri kaynağına ulaşılamadı: {len(fail)}/{len(due)} fon indirilemedi.')
 
 
 # ---------------------------------------------------------------- site

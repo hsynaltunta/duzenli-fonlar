@@ -72,6 +72,8 @@
 .fz-form input,.fz-form select{font:inherit;font-size:var(--cds-font-size-body);color:var(--color-fg);background:var(--color-bg);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-xs) var(--cds-pad-sm);font-variant-numeric:tabular-nums;min-width:0;width:100%;box-sizing:border-box}
 .fz-form input:focus-visible,.fz-form select:focus-visible{outline:2px solid var(--color-fg);outline-offset:1px}
 .fz-two{display:grid;grid-template-columns:1fr 1fr;gap:var(--cds-gap-sm)}
+.fz-finfo{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);line-height:1.45;background:color-mix(in srgb, var(--color-fg) 5%, transparent);border-radius:var(--cds-radius);padding:var(--cds-pad-xs) var(--cds-pad-sm);margin-top:-2px}
+.fz-finfo b{display:block;color:var(--color-fg);font-weight:600}
 .fz-res{display:flex;flex-direction:column;gap:var(--cds-gap-md);min-width:0}
 .fz-rt{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr));gap:var(--cds-gap-sm)}
 .fz-rt>div{border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-md);display:flex;flex-direction:column;gap:2px;background:var(--color-bg)}
@@ -241,7 +243,9 @@
     </div>
     <div class="fz-calc">
       <div class="fz-form">
+        <label for="fz-c-risk">Risk seviyesi<select id="fz-c-risk" autocomplete="off"><option value="all">Tüm riskler</option></select></label>
         <label for="fz-c-fon">Fon<select id="fz-c-fon" data-source="fonlar" autocomplete="off"></select></label>
+        <div class="fz-finfo" id="fz-c-info" hidden><b id="fz-c-kurum"></b><span id="fz-c-ad"></span></div>
         <label for="fz-c-ilk">İlk ay yatırılan (TL)<input id="fz-c-ilk" type="number" min="0" step="1000" placeholder="örn. 300000" autocomplete="off" inputmode="numeric"></label>
         <label for="fz-c-ay">Sonraki her ay yatırılan (TL)<input id="fz-c-ay" type="number" min="0" step="1000" placeholder="örn. 80000" autocomplete="off" inputmode="numeric"></label>
         <label for="fz-c-n">Düzenli yatırım kaç ay sürecek<input id="fz-c-n" type="number" min="0" max="240" step="1" placeholder="örn. 21" autocomplete="off" inputmode="numeric"></label>
@@ -673,7 +677,7 @@
   // Birikim hesaplayıcı
   const $=id=>document.getElementById(id);
   const tl=v=>nf0.format(Math.round(v))+' TL';
-  let calcFund=null;
+  let calcFund=null, calcRisk='all';
   function plan(first,m,n,r0,r1){
     const N=n+1, pts=[]; let v=0, dep=0;
     for(let i=0;i<N;i++){
@@ -686,10 +690,13 @@
   }
   const val=id=>{const x=Number($(id).value);return isFinite(x)?x:0;};
   function setFund(k){
-    if(!k){calcFund=null;['fz-c-r0','fz-c-r1','fz-c-stp'].forEach(id=>$(id).value='');return;}
+    if(!k){calcFund=null;['fz-c-r0','fz-c-r1','fz-c-stp'].forEach(id=>$(id).value='');$('fz-c-info').hidden=true;return;}
     const f=dash.data('fonlar'); if(f.status!=='ok') return;
     const r=f.data.find(x=>x.kod===k); if(!r) return;
     calcFund=k; animNext=true;
+    $('fz-c-kurum').textContent=r.kurucu?('Kurum: '+r.kurucu):'Kurum bilgisi yok';
+    $('fz-c-ad').textContent=r.kod+(r.ad?' · '+r.ad:'');
+    $('fz-c-info').hidden=false;
     $('fz-c-r0').value=num(avg(r));
     $('fz-c-r1').value=num(avg(r));
     $('fz-c-stp').value=num(r.stopaj);
@@ -697,9 +704,19 @@
   function fillFunds(){
     const f=dash.data('fonlar'); const sel=$('fz-c-fon');
     if(f.status!=='ok') return false;
-    const list=f.data.filter(inPer);
-    if(sel.options.length!==list.length+1||sel.dataset.per!==per){
-      sel.dataset.per=per;
+    const all=f.data.filter(inPer);
+    const lv=[...new Set(all.map(r=>String(r.risk)))].sort((a,b)=>Number(a)-Number(b));
+    const rs=$('fz-c-risk'); const lvKey=lv.join(',');
+    if(rs.dataset.lv!==lvKey){
+      rs.dataset.lv=lvKey; rs.replaceChildren();
+      const o0=document.createElement('option');o0.value='all';o0.textContent=`Tüm riskler (${all.length} fon)`;rs.append(o0);
+      lv.forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=`Risk ${k} (${all.filter(r=>String(r.risk)===k).length} fon)`;rs.append(o);});
+      if(calcRisk!=='all'&&!lv.includes(calcRisk)) calcRisk='all';
+      rs.value=calcRisk;
+    }
+    const list=all.filter(r=>calcRisk==='all'||String(r.risk)===calcRisk);
+    if(sel.options.length!==list.length+1||sel.dataset.per!==per||sel.dataset.rk!==calcRisk){
+      sel.dataset.per=per; sel.dataset.rk=calcRisk;
       const sorted=list.sort((a,b)=>(Number(a.risk)-Number(b.risk))||(Number(avg(b))-Number(avg(a))));
       sel.replaceChildren();
       const ph=document.createElement('option');ph.value='';ph.textContent='Fon seçin…';sel.append(ph);
@@ -843,7 +860,7 @@
       [o.r.alabilir,pct(avg(o.r)),o.v==null?'—':tl(o.v),o.v==null?'—':tl(o.g),o.v==null?'—':tl(o.net)].forEach(x=>{
         const td=document.createElement('td');td.textContent=x;tr.append(td);
       });
-      tr.addEventListener('click',()=>{$('fz-c-fon').value=o.r.kod;setFund(o.r.kod);drawCalc();});
+      tr.addEventListener('click',()=>{if(calcRisk!=='all'&&calcRisk!==String(o.r.risk)){calcRisk=String(o.r.risk);$('fz-c-risk').value=calcRisk;}calcFund=o.r.kod;fillFunds();$('fz-c-fon').value=o.r.kod;setFund(o.r.kod);drawCalc();});
       tr.style.cursor='pointer';
       tb.append(tr);
     });
@@ -889,10 +906,12 @@
     riskDrawn=true;
   }
   document.querySelectorAll('.fz-risk button').forEach(b=>b.addEventListener('click',()=>setRisk(b.dataset.r)));
+  $('fz-c-risk').addEventListener('change',e=>{calcRisk=e.target.value;fillFunds();drawCalc();});
   $('fz-c-fon').addEventListener('change',e=>{setFund(e.target.value);drawCalc();});
   $('fz-c-reset').addEventListener('click',()=>{
     ['fz-c-ilk','fz-c-ay','fz-c-n'].forEach(id=>$(id).value='');
     $('fz-c-fon').value=''; setFund('');
+    calcRisk='all'; $('fz-c-risk').value='all'; fillFunds();
     animNext=true;
     const b=$('fz-c-reset'); b.classList.remove('fz-spin'); void b.offsetWidth; b.classList.add('fz-spin');
     drawCalc();
