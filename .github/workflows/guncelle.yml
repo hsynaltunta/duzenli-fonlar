@@ -1,11 +1,10 @@
 name: Fon verilerini güncelle
 
 on:
-  schedule:
-    # Saat başı turlarını asıl olarak saat.yml başlatır; bu satır yalnız yedek.
-    # GitHub zamanlayıcısı saat başlarında tetiklemeleri geciktirip düşürebildiği için dakikalar kaydırıldı.
-    - cron: '17 4-16 * * *'       # yedek: her gün 07:17–19:17 (İstanbul)
-    - cron: '47 20 * * *'         # her gün 23:47 (İstanbul): tüm fonların taranması
+  # 01.01.2027: Ekofin GitHub sunucularına HTTP 403 veriyor. Veri toplama artık depo sahibinin
+  # bilgisayarında çalışır (scripts/yerel.py, Windows Görev Zamanlayıcı: 07–19 saat başı + 23:47),
+  # veriyi push eder ve bu iş akışını mod=render ile başlatıp yalnız siteyi yayınlar.
+  # Zamanlayıcı kapalı; saat.yml devre dışı.
   workflow_dispatch:
     inputs:
       mod:
